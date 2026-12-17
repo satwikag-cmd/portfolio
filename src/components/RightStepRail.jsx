@@ -2,11 +2,12 @@ import { useEffect, useState } from 'react';
 
 const STEPS = [
   { id: 'top', num: '01', label: 'Overview', darkBg: true },
-  { id: 'journey', num: '02', label: 'What I Do', darkBg: true },
-  { id: 'work', num: '03', label: 'Projects', darkBg: false },
-  { id: 'tech-core', num: '04', label: 'Tech Core', darkBg: false },
-  { id: 'about', num: '05', label: 'Philosophy', darkBg: false },
-  { id: 'contact', num: '06', label: 'Contact', darkBg: true },
+  { id: 'journey', num: '02', label: 'What I Do', darkBg: false },
+  { id: 'tech-core', num: '03', label: 'Tech Core', darkBg: false },
+  { id: 'work', num: '04', label: 'Projects', darkBg: false },
+  { id: 'experience', num: '05', label: 'Experience', darkBg: false },
+  { id: 'about', num: '06', label: 'Connect', darkBg: false },
+  { id: 'contact', num: '07', label: 'Contact', darkBg: true },
 ];
 
 export default function RightStepRail({ onNavigate }) {
@@ -14,16 +15,21 @@ export default function RightStepRail({ onNavigate }) {
 
   useEffect(() => {
     const updateActive = () => {
-      const scrollY = window.scrollY;
-      const docH = document.documentElement.scrollHeight - window.innerHeight;
-      if (docH > 0 && scrollY >= docH - 120) {
-        setActiveIndex(STEPS.length - 1);
-        return;
+      const midpoint = window.innerHeight * 0.5;
+      let current = 0;
+
+      // Check which section actually sits behind the middle of the right rail
+      const mainEl = document.querySelector('.page-curtain-main');
+      if (mainEl) {
+        const mainRect = mainEl.getBoundingClientRect();
+        if (mainRect.bottom <= midpoint) {
+          setActiveIndex(STEPS.length - 1);
+          return;
+        }
       }
 
-      const midpoint = window.innerHeight * 0.42;
-      let current = 0;
       STEPS.forEach((step, idx) => {
+        if (step.id === 'contact') return;
         const el = document.getElementById(step.id);
         if (!el) return;
         const rect = el.getBoundingClientRect();

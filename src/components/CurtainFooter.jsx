@@ -1,8 +1,103 @@
-import { useState } from 'react';
-import { ArrowUp, Check, Copy } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import gsap from 'gsap';
+import { ScrollTrigger } from 'gsap/ScrollTrigger';
+import { ArrowRight, ArrowUp, Check, Copy } from 'lucide-react';
+
+gsap.registerPlugin(ScrollTrigger);
+
+const WORDMARK = 'Harsha';
 
 export default function CurtainFooter({ onScrollTop }) {
+  const footerRef = useRef(null);
+  const wordmarkRef = useRef(null);
+  const charRefs = useRef([]);
   const [copied, setCopied] = useState(false);
+
+  useEffect(() => {
+    const footer = footerRef.current;
+    const wordmark = wordmarkRef.current;
+    if (!footer || !wordmark) return;
+
+    // Variable-font proximity weight & width morph (locked total width)
+    let targetX = -9999;
+    let targetY = -9999;
+    let curX = -9999;
+    let curY = -9999;
+    let isInside = false;
+    let rafId = 0;
+
+    const curScaleX = WORDMARK.split('').map(() => 1);
+    const curWeights = WORDMARK.split('').map(() => 780);
+
+    const onMove = (e) => {
+      isInside = true;
+      targetX = e.clientX;
+      targetY = e.clientY;
+    };
+
+    const onLeave = () => {
+      isInside = false;
+    };
+
+    const tick = () => {
+      if (isInside) {
+        if (curX < -5000) {
+          curX = targetX;
+          curY = targetY;
+        } else {
+          curX += (targetX - curX) * 0.18;
+          curY += (targetY - curY) * 0.18;
+        }
+      }
+
+      const radius = 210;
+
+      // First pass: compute desired local expansion for hovered letters
+      const rawBoost = charRefs.current.map((el) => {
+        if (!el || !isInside) return 0;
+        const rect = el.getBoundingClientRect();
+        const cx = rect.left + rect.width / 2;
+        const cy = rect.top + rect.height / 2;
+        const dist = Math.hypot(curX - cx, curY - cy);
+        const prox = Math.max(0, 1 - dist / radius);
+        return Math.pow(prox, 1.5);
+      });
+
+      const totalBoost = rawBoost.reduce((a, b) => a + b, 0);
+      const count = charRefs.current.length;
+
+      charRefs.current.forEach((el, idx) => {
+        if (!el) return;
+
+        // Only letters under cursor widen; non-hovered letters stay bold and
+        // absorb the tiny delta evenly so total wordmark width never changes
+        const boost = rawBoost[idx];
+        const compensation = totalBoost > 0 ? totalBoost / count : 0;
+        const targetSX = 1 + (boost - compensation) * 0.28;
+        const targetWght = 760 + boost * 40;
+
+        curScaleX[idx] += (targetSX - curScaleX[idx]) * 0.16;
+        curWeights[idx] += (targetWght - curWeights[idx]) * 0.16;
+
+        el.style.fontVariationSettings = `'wght' ${curWeights[idx].toFixed(
+          0
+        )}, 'wdth' 100`;
+        el.style.transform = `scaleX(${curScaleX[idx].toFixed(3)})`;
+      });
+
+      rafId = requestAnimationFrame(tick);
+    };
+
+    wordmark.addEventListener('pointermove', onMove, { passive: true });
+    wordmark.addEventListener('pointerleave', onLeave);
+    rafId = requestAnimationFrame(tick);
+
+    return () => {
+      cancelAnimationFrame(rafId);
+      wordmark.removeEventListener('pointermove', onMove);
+      wordmark.removeEventListener('pointerleave', onLeave);
+    };
+  }, []);
 
   const handleCopy = () => {
     navigator.clipboard?.writeText('hello@harsha.dev');
@@ -11,116 +106,91 @@ export default function CurtainFooter({ onScrollTop }) {
   };
 
   return (
-    <footer id="contact" className="curtain-footer">
-      <div className="footer-top-grid">
-        <div>
-          <span
-            className="section-index"
-            style={{ color: 'var(--ink-light-muted)' }}
-          >
-            /04 Let’s Build Something Resilient
-          </span>
-          <h2 className="footer-cta-title">
-            Great products start with a <em>rock-solid</em> core.
-          </h2>
+    <footer id="contact" ref={footerRef} className="curtain-footer">
+      <div className="footer-vignette-glow" aria-hidden="true" />
 
-          <div className="footer-email-row">
+      <div className="footer-top-ashish">
+        <div className="footer-email-col">
+          <div className="footer-email-headline-wrap">
             <a
               href="mailto:hello@harsha.dev"
-              className="footer-email-btn"
+              className="footer-giant-email"
               data-cursor="view"
             >
-              hello@harsha.dev
+              <span>hello@harsha.dev</span>
+              <span className="footer-arrow-badge" aria-hidden="true">
+                <ArrowRight size={20} />
+              </span>
             </a>
+          </div>
+
+          <div className="footer-status-row">
+            <span className="footer-avail">
+              <span className="footer-green-dot" />
+              Available for Backend &amp; Systems Roles
+            </span>
             <button
               type="button"
               onClick={handleCopy}
-              style={{
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: '0.5rem',
-                padding: '0.9rem 1.25rem',
-                borderRadius: 999,
-                border: '1px solid var(--border-dark)',
-                color: 'var(--ink-light)',
-                fontSize: '0.88rem',
-              }}
+              className="footer-copy-link"
             >
-              {copied ? <Check size={15} /> : <Copy size={15} />}
-              {copied ? 'Copied' : 'Copy email'}
+              {copied ? <Check size={14} /> : <Copy size={14} />}
+              {copied ? 'Copied' : 'Copy address'}
             </button>
           </div>
         </div>
 
-        {/* Warm-lit 3D Backend Terminal Studio Card */}
-        <div className="footer-studio-card">
-          <div className="footer-studio-glow" aria-hidden="true" />
-          <div className="footer-desk-scene">
-            <div
-              className="footer-monitor"
-              style={{
-                width: 210,
-                height: 108,
-                padding: '0.75rem 0.9rem',
-                flexDirection: 'column',
-                alignItems: 'flex-start',
-                justifyContent: 'space-between',
-                background: 'linear-gradient(145deg, #101218 0%, #1d1522 100%)',
-                fontFamily: 'var(--font-mono)',
-                fontSize: '0.68rem',
-                letterSpacing: '0.03em',
-              }}
+        <div className="footer-nav-columns">
+          <div className="footer-col">
+            <span className="footer-col-title">Navigate</span>
+            <a href="#top">Overview</a>
+            <a href="#journey">What I Do</a>
+            <a href="#tech-core">Tech Core</a>
+            <a href="#work">Projects</a>
+          </div>
+          <div className="footer-col">
+            <span className="footer-col-title">Built With</span>
+            <span>React &amp; Vite</span>
+            <span>GSAP ScrollTrigger</span>
+            <span>Lenis Smooth</span>
+            <span>Vanilla CSS</span>
+          </div>
+          <div className="footer-col">
+            <span className="footer-col-title">Connect</span>
+            <a href="https://github.com" target="_blank" rel="noreferrer">
+              GitHub
+            </a>
+            <a href="https://www.linkedin.com" target="_blank" rel="noreferrer">
+              LinkedIn
+            </a>
+            <a href="https://leetcode.com" target="_blank" rel="noreferrer">
+              LeetCode
+            </a>
+            <button
+              type="button"
+              onClick={onScrollTop}
+              className="footer-top-btn"
             >
-              <span style={{ color: 'var(--accent-peach)' }}>
-                harsha@core:~$ health
-              </span>
-              <span style={{ color: '#4ade80' }}>● 200 OK · 11ms p99</span>
-              <span style={{ color: 'rgba(255,255,255,0.65)' }}>
-                nodes: 12/12 healthy
-              </span>
-            </div>
-          </div>
-          <div
-            style={{
-              display: 'flex',
-              justifyContent: 'space-between',
-              alignItems: 'center',
-              fontFamily: 'var(--font-mono)',
-              fontSize: '0.72rem',
-              letterSpacing: '0.08em',
-              textTransform: 'uppercase',
-              color: 'var(--accent-peach)',
-            }}
-          >
-            <span>Harsha · Backend Systems</span>
-            <span>Open to Roles &amp; Builds</span>
+              Back to top <ArrowUp size={13} />
+            </button>
           </div>
         </div>
       </div>
 
-      <div className="footer-bottom-bar">
-        <span>© 2026 Harsha · Engineered with React, Three.js, GSAP &amp; Lenis</span>
-        <div style={{ display: 'flex', gap: '1.25rem', alignItems: 'center' }}>
-          <a href="#work">Systems</a>
-          <a href="#capabilities">Architecture</a>
-          <a href="#about">Philosophy</a>
-          <button
-            type="button"
-            onClick={onScrollTop}
-            style={{
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: '0.4rem',
-              color: 'var(--accent-peach)',
-            }}
+      <div
+        ref={wordmarkRef}
+        className="footer-colossal-wordmark"
+        aria-label="Harsha"
+      >
+        {WORDMARK.split('').map((ch, idx) => (
+          <span
+            key={idx}
+            ref={(el) => (charRefs.current[idx] = el)}
+            className="footer-var-char"
           >
-            Back to top <ArrowUp size={14} />
-          </button>
-        </div>
-      </div>
-
-      <div className="footer-wordmark" aria-hidden="true">
-        HARSHA
+            {ch}
+          </span>
+        ))}
       </div>
     </footer>
   );

@@ -98,30 +98,27 @@ export default function ScrollDataJourney() {
     rafId = requestAnimationFrame(tick);
 
     const updateStagesFromProgress = (p) => {
-      // Reserve the final 18% of pinned scroll as a gentle dwell on step 04
-      const clampedP = Math.min(1, p / 0.82);
       const count = CAPABILITY_STEPS.length;
-      const pos = clampedP * (count - 1);
+      const pos = p * (count - 1);
 
       stageRefs.current.forEach((el, i) => {
         if (!el) return;
         const delta = i - pos;
         const absD = Math.abs(delta);
-        const opacity = Math.max(0, 1 - absD * 1.35);
-        const y = delta * 95;
-        const scale = 1 - Math.min(absD, 1) * 0.08;
-        const blur = Math.min(absD, 1) * 5;
+        // Crisp handoff: outgoing stage fades out completely before incoming stage centers (no overlap, no blur)
+        const opacity = Math.max(0, 1 - absD * 2.15);
+        const y = delta * 135;
+        const scale = 1 - Math.min(absD, 1) * 0.05;
 
         el.style.opacity = String(opacity);
         el.style.transform = `translate3d(0, ${y}px, 0) scale(${scale})`;
-        el.style.filter = blur > 0.2 ? `blur(${blur.toFixed(1)}px)` : 'none';
         el.style.pointerEvents = absD < 0.45 ? 'auto' : 'none';
       });
 
       if (activePathRef.current) {
         const len = activePathRef.current.getTotalLength?.() || 3200;
         activePathRef.current.style.strokeDasharray = `${len}`;
-        activePathRef.current.style.strokeDashoffset = `${len * (1 - clampedP)}`;
+        activePathRef.current.style.strokeDashoffset = `${len * (1 - p)}`;
       }
     };
 
@@ -131,19 +128,18 @@ export default function ScrollDataJourney() {
       ScrollTrigger.create({
         trigger: section,
         start: 'top top',
-        end: '+=205%',
+        end: '+=165%',
         pin: true,
         scrub: true,
         onUpdate: (self) => {
           const p = self.progress;
-          const clampedP = Math.min(1, p / 0.82);
-          setProgress(clampedP);
-          setActiveStage(Math.round(clampedP * (CAPABILITY_STEPS.length - 1)));
+          setProgress(p);
+          setActiveStage(Math.round(p * (CAPABILITY_STEPS.length - 1)));
           updateStagesFromProgress(p);
 
           if (trackRef.current) {
             trackRef.current.style.transform = `translate3d(0, 0, ${
-              clampedP * 160
+              p * 160
             }px) rotateX(64deg)`;
           }
         },
@@ -177,7 +173,7 @@ export default function ScrollDataJourney() {
         <path
           d="M 180 210 C 520 120, 880 140, 1220 230 C 1320 420, 1290 560, 1180 690 C 860 770, 520 750, 220 670"
           fill="none"
-          stroke="rgba(255, 194, 153, 0.14)"
+          stroke="rgba(20, 19, 18, 0.12)"
           strokeWidth="1.25"
           strokeDasharray="6 8"
         />
@@ -217,7 +213,7 @@ export default function ScrollDataJourney() {
                 cy={n.y}
                 r={isCurrent ? 6.5 : 4.5}
                 fill={
-                  isCurrent ? '#ff4d1c' : isReached ? '#ffc299' : 'rgba(246, 242, 234, 0.25)'
+                  isCurrent ? '#ff4d1c' : isReached ? '#141312' : 'rgba(20, 19, 18, 0.22)'
                 }
               />
               <text
@@ -226,10 +222,10 @@ export default function ScrollDataJourney() {
                 textAnchor="middle"
                 fill={
                   isCurrent
-                    ? '#ffc299'
+                    ? '#ff4d1c'
                     : isReached
-                    ? 'rgba(246, 242, 234, 0.6)'
-                    : 'rgba(246, 242, 234, 0.28)'
+                    ? 'rgba(20, 19, 18, 0.65)'
+                    : 'rgba(20, 19, 18, 0.28)'
                 }
                 fontSize="11"
                 fontFamily="JetBrains Mono, monospace"

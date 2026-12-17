@@ -3,10 +3,10 @@ import Lenis from 'lenis';
 import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { FileText, Github, Linkedin, Mail, Printer, X } from 'lucide-react';
-import CinematicIntro from './components/CinematicIntro';
 import ScrollDataJourney from './components/ScrollDataJourney';
 import SelectedWork from './components/SelectedWork';
 import TechCore from './components/TechCore';
+import ExperienceSection from './components/ExperienceSection';
 import CapabilitiesAndAbout from './components/CapabilitiesAndAbout';
 import CurtainFooter from './components/CurtainFooter';
 import CustomCursor from './components/CustomCursor';
@@ -33,7 +33,6 @@ function KineticWord({ text, className }) {
 }
 
 export default function App() {
-  const [introDone, setIntroDone] = useState(false);
   const [resumeOpen, setResumeOpen] = useState(false);
   const [hoveredNode, setHoveredNode] = useState(null);
   const [pulseWave, setPulseWave] = useState(0);
@@ -42,7 +41,6 @@ export default function App() {
 
   // Cursor-reactive physics across the whole Home Page (spotlight, depth parallax, magnetic letters)
   useEffect(() => {
-    if (!introDone) return;
     const hero = heroRef.current;
     if (!hero) return;
 
@@ -83,9 +81,9 @@ export default function App() {
         spotlight.style.opacity = hasMoved ? '1' : '0.45';
       }
 
-      // Subtle foreground/background parallax
+      // Subtle foreground/background parallax (keep scale near 1:1 for Full HD sharpness)
       if (bgImg) {
-        bgImg.style.transform = `scale(1.04) translate3d(${-nx * 14}px, ${-ny * 10}px, 0)`;
+        bgImg.style.transform = `scale(1.015) translate3d(${-nx * 8}px, ${-ny * 6}px, 0)`;
       }
       if (roleLeft) {
         roleLeft.style.transform = `translate3d(${nx * 10}px, ${ny * 8}px, 0)`;
@@ -94,8 +92,8 @@ export default function App() {
         flowBridge.style.transform = `translate3d(${nx * 8}px, ${ny * 6}px, 0)`;
       }
 
-      // Proximity-aware magnetic wave across every letter
-      const radius = 190;
+      // Proximity-aware magnetic wave + variable weight swell across every letter
+      const radius = 260;
       chars.forEach((ch) => {
         const rect = ch.getBoundingClientRect();
         const cx = rect.left + rect.width / 2;
@@ -105,16 +103,19 @@ export default function App() {
         const dist = Math.hypot(dx, dy);
 
         if (hasMoved && dist < radius) {
-          const power = Math.pow(1 - dist / radius, 1.5);
-          const lift = -power * 20;
-          const pullX = (dx / radius) * power * 14;
-          const tilt = (dx / radius) * power * -8;
-          const scaleY = 1 + power * 0.18;
+          const power = Math.pow(1 - dist / radius, 1.4);
+          const lift = -power * 26;
+          const pullX = (dx / radius) * power * 18;
+          const tilt = (dx / radius) * power * -10;
+          const scaleY = 1 + power * 0.22;
           const scaleX = 1 - power * 0.06;
+          const wght = Math.round(450 + power * 350);
           ch.style.transform = `translate3d(${pullX}px, ${lift}px, 0) rotate(${tilt}deg) scale(${scaleX}, ${scaleY})`;
-          ch.style.color = power > 0.38 ? '#fff6ee' : '#ffc299';
+          ch.style.fontVariationSettings = `'wght' ${wght}, 'wdth' 100`;
+          ch.style.color = power > 0.35 ? '#fff6ee' : '#ffc299';
         } else {
           ch.style.transform = 'translate3d(0, 0, 0) rotate(0deg) scale(1, 1)';
+          ch.style.fontVariationSettings = `'wght' 780, 'wdth' 100`;
           ch.style.color = '#ffc299';
         }
       });
@@ -131,15 +132,9 @@ export default function App() {
       hero.removeEventListener('pointermove', onMove);
       hero.removeEventListener('pointerleave', onLeave);
     };
-  }, [introDone]);
+  }, []);
 
   useEffect(() => {
-    if (!introDone) {
-      document.body.classList.add('intro-locked');
-      return;
-    }
-    document.body.classList.remove('intro-locked');
-
     const lenis = new Lenis({
       duration: 1.15,
       easing: (t) => Math.min(1, 1.001 - Math.pow(2, -10 * t)),
@@ -154,62 +149,47 @@ export default function App() {
     gsap.ticker.add(tick);
     gsap.ticker.lagSmoothing(0);
 
-    // On-load kinetic letter entrance + packet-triggered Systems shimmer + scroll choreography
+    // 1. Instant 0.85s veil lift + staggered letter entrance
+    // 2. 3D receding card tilt on scroll into Page 2
     const ctx = gsap.context(() => {
+      gsap.to('.hero-entry-veil', {
+        yPercent: -100,
+        delay: 0.35,
+        duration: 1.05,
+        ease: 'power4.inOut',
+        onComplete: () => {
+          const veil = document.querySelector('.hero-entry-veil');
+          if (veil) veil.style.display = 'none';
+        },
+      });
+
       gsap.from('.poster-word-left .poster-char', {
-        y: 36,
+        y: 40,
         opacity: 0,
-        duration: 0.65,
+        duration: 0.7,
+        delay: 0.65,
         stagger: 0.045,
         ease: 'power3.out',
       });
 
       gsap.from('.poster-word-right .poster-char', {
-        y: 36,
+        y: 40,
         opacity: 0,
-        duration: 0.65,
+        duration: 0.7,
+        delay: 0.82,
         stagger: 0.045,
-        delay: 0.28,
         ease: 'power3.out',
       });
 
-      gsap.to('.poster-bg-img', {
-        scale: 1.12,
-        yPercent: 8,
+      // Pure GPU scale-only receding effect (no opacity/filter repaints on backdrop-filter children)
+      gsap.to('.poster-hero', {
+        scale: 0.95,
+        transformOrigin: 'center center',
+        ease: 'none',
         scrollTrigger: {
-          trigger: '.poster-hero',
-          start: 'top top',
-          end: 'bottom top',
-          scrub: true,
-        },
-      });
-      gsap.to('.poster-word-left', {
-        xPercent: -14,
-        opacity: 0.25,
-        scrollTrigger: {
-          trigger: '.poster-hero',
-          start: 'top top',
-          end: 'bottom top',
-          scrub: true,
-        },
-      });
-      gsap.to('.poster-word-right', {
-        xPercent: 14,
-        opacity: 0.25,
-        scrollTrigger: {
-          trigger: '.poster-hero',
-          start: 'top top',
-          end: 'bottom top',
-          scrub: true,
-        },
-      });
-      gsap.to('.poster-core-slot', {
-        scale: 1.12,
-        yPercent: -12,
-        scrollTrigger: {
-          trigger: '.poster-hero',
-          start: 'top top',
-          end: 'bottom top',
+          trigger: '.journey-section',
+          start: 'top bottom',
+          end: 'top top',
           scrub: true,
         },
       });
@@ -221,7 +201,7 @@ export default function App() {
       lenis.destroy();
       lenisRef.current = null;
     };
-  }, [introDone]);
+  }, []);
 
   const scrollToTarget = (target) => {
     if (lenisRef.current) {
@@ -237,7 +217,7 @@ export default function App() {
     <>
       <CustomCursor />
 
-      {!introDone && <CinematicIntro onComplete={() => setIntroDone(true)} />}
+      <div className="hero-entry-veil" aria-hidden="true" />
 
       {/* Top-Left Individual Social Icons */}
       <header className="top-nav">
@@ -375,8 +355,9 @@ export default function App() {
         </section>
 
         <ScrollDataJourney />
-        <SelectedWork />
         <TechCore />
+        <SelectedWork />
+        <ExperienceSection />
         <CapabilitiesAndAbout />
       </main>
 

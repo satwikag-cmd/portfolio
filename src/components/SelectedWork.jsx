@@ -20,15 +20,13 @@ export default function SelectedWork() {
     if (!section) return;
 
     const updateWheel = (p) => {
-      // Gentle dwell on the last project before unpinning
-      const clampedP = Math.min(1, p / 0.86);
       const count = PROJECTS.length;
-      const pos = clampedP * (count - 1);
+      const pos = p * (count - 1);
       const radius = Math.min(window.innerHeight * 0.54, 420);
       const stepAngle = 0.62; // radians (~35.5 deg) between cabins
 
       setActiveIndex(Math.round(pos));
-      setScrollPct(Math.round(clampedP * 100));
+      setScrollPct(Math.round(p * 100));
 
       if (wheelRimRef.current) {
         const deg = -pos * (stepAngle * (180 / Math.PI));
@@ -46,13 +44,11 @@ export default function SelectedWork() {
         const y = Math.sin(theta) * radius;
         const scale = Math.max(0.62, 1 - absD * 0.22);
         const opacity = Math.max(0, 1 - absD * 0.56);
-        const tiltX = -delta * 16;
-        const tiltZ = delta * 7;
-        const blur = Math.max(0, (absD - 0.15) * 2.2);
+        const tiltX = -delta * 14;
+        const tiltZ = delta * 6;
 
         el.style.transform = `translate3d(${x}px, ${y}px, 0) perspective(1000px) rotateX(${tiltX}deg) rotateZ(${tiltZ}deg) scale(${scale})`;
         el.style.opacity = String(opacity);
-        el.style.filter = blur > 0.2 ? `blur(${blur.toFixed(1)}px)` : 'none';
         el.style.zIndex = String(30 - Math.round(absD * 10));
         el.style.pointerEvents = absD < 0.55 ? 'auto' : 'none';
       });
@@ -64,9 +60,9 @@ export default function SelectedWork() {
       ScrollTrigger.create({
         trigger: section,
         start: 'top top',
-        end: '+=240%',
+        end: '+=200%',
         pin: true,
-        scrub: 0.75,
+        scrub: 0.65,
         onUpdate: (self) => {
           updateWheel(self.progress);
         },
